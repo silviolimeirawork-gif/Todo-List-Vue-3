@@ -54,6 +54,60 @@
         body.dark-mode .navbar-dark {
             background-color: #0d6efd !important;
         }
+        /* Adicionar ao <style> do index.html */
+
+        /* Animação para exclusão */
+        .deleting {
+            opacity: 0.6;
+            background-color: #fff5f5 !important;
+            transition: all 0.3s ease;
+        }
+
+        /* Animação de fade para toasts */
+        .toast {
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateX(100%); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Progress bar animation */
+        .progress-bar-animated {
+            animation: progress-bar-stripes 1s linear infinite;
+        }
+
+        /* Modal custom styles */
+        .modal-content {
+            border: none;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .modal-header {
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .modal-footer {
+            border-top: 2px solid #f0f0f0;
+        }
+
+        /* Toast colors */
+        .bg-success {
+            background-color: #198754 !important;
+        }
+
+        .bg-danger {
+            background-color: #dc3545 !important;
+        }
+
+        .bg-warning {
+            background-color: #ffc107 !important;
+        }
+
+        .bg-info {
+            background-color: #0dcaf0 !important;
+        }        
     </style>
 </head>
 <body>
@@ -122,6 +176,9 @@
     <script src="./components/TodoItem.js"></script>
     <script src="./components/AddTodo.js"></script>
     <script src="./components/AboutPage.js"></script>
+    <!-- No body do index.html, adicionar antes do app.js -->
+    <script src="./components/ConfirmationModal.js"></script>    
     <script src="./app.js"></script>
+
 </body>
 </html>

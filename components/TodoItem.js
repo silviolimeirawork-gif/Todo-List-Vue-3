@@ -1,11 +1,12 @@
-// TodoItem Component with Edit Form
+// TodoItem Component with improved deletion
 const TodoItem = {
     template: `
         <div v-if="!editing" 
             class="list-group-item todo-item d-flex align-items-center gap-3 py-3"
             :class="[
                 todo.completed ? 'completed' : '',
-                'priority-' + todo.priority
+                'priority-' + todo.priority,
+                deleting ? 'deleting' : ''
             ]"
         >
             <!-- Checkbox -->
@@ -16,6 +17,7 @@ const TodoItem = {
                     :checked="todo.completed"
                     @change="toggleTodo"
                     :id="'todo-' + todo.id"
+                    :disabled="deleting"
                 >
                 <label 
                     class="form-check-label" 
@@ -36,6 +38,9 @@ const TodoItem = {
                             <span v-if="todo.completed" class="badge bg-success ms-1">
                                 <i class="bi bi-check"></i>
                             </span>
+                            <span v-if="deleting" class="badge bg-danger ms-1">
+                                <i class="bi bi-hourglass-split"></i> Excluindo...
+                            </span>
                         </h6>
                         <p class="mb-1 text-muted small" v-if="todo.description">
                             {{ todo.description }}
@@ -47,21 +52,27 @@ const TodoItem = {
                     </div>
                     
                     <!-- Actions -->
-                    <div class="btn-group btn-group-sm">
+                    <div class="btn-group btn-group-sm" v-if="!deleting">
                         <button 
                             @click="startEditing"
                             class="btn btn-outline-primary"
                             title="Editar"
+                            :disabled="store.state.loading"
                         >
                             <i class="bi bi-pencil"></i>
                         </button>
                         <button 
-                            @click="deleteTodo"
+                            @click="requestDelete"
                             class="btn btn-outline-danger"
                             title="Excluir"
+                            :disabled="store.state.loading"
                         >
                             <i class="bi bi-trash"></i>
                         </button>
+                    </div>
+                    <div v-else class="text-danger">
+                        <i class="bi bi-hourglass-split me-1"></i>
+                        <small>Excluindo...</small>
                     </div>
                 </div>
             </div>
@@ -78,6 +89,7 @@ const TodoItem = {
                         v-model="editData.title"
                         required
                         maxlength="100"
+                        :disabled="store.state.loading"
                     >
                     <div class="form-text text-end small">
                         {{ editData.title.length }}/100
@@ -91,6 +103,7 @@ const TodoItem = {
                         v-model="editData.description"
                         rows="2"
                         maxlength="500"
+                        :disabled="store.state.loading"
                     ></textarea>
                     <div class="form-text text-end small">
                         {{ editData.description.length }}/500
@@ -107,6 +120,7 @@ const TodoItem = {
                             id="edit-priority-low" 
                             value="low"
                             v-model="editData.priority"
+                            :disabled="store.state.loading"
                         >
                         <label class="btn btn-sm btn-outline-success" for="edit-priority-low">
                             <i class="bi bi-arrow-down"></i> Baixa
@@ -119,6 +133,7 @@ const TodoItem = {
                             id="edit-priority-medium" 
                             value="medium"
                             v-model="editData.priority"
+                            :disabled="store.state.loading"
                         >
                         <label class="btn btn-sm btn-outline-warning" for="edit-priority-medium">
                             <i class="bi bi-dash"></i> Média
@@ -131,6 +146,7 @@ const TodoItem = {
                             id="edit-priority-high" 
                             value="high"
                             v-model="editData.priority"
+                            :disabled="store.state.loading"
                         >
                         <label class="btn btn-sm btn-outline-danger" for="edit-priority-high">
                             <i class="bi bi-arrow-up"></i> Alta
@@ -145,6 +161,7 @@ const TodoItem = {
                             class="form-check-input" 
                             id="edit-completed"
                             v-model="editData.completed"
+                            :disabled="store.state.loading"
                         >
                         <label class="form-check-label small" for="edit-completed">
                             Tarefa concluída
@@ -157,6 +174,7 @@ const TodoItem = {
                         type="button" 
                         class="btn btn-sm btn-outline-secondary"
                         @click="cancelEdit"
+                        :disabled="store.state.loading"
                     >
                         <i class="bi bi-x-lg"></i> Cancelar
                     </button>
@@ -164,13 +182,15 @@ const TodoItem = {
                         <button 
                             type="submit" 
                             class="btn btn-sm btn-primary me-2"
+                            :disabled="store.state.loading"
                         >
                             <i class="bi bi-check-lg"></i> Salvar
                         </button>
                         <button 
                             type="button" 
                             class="btn btn-sm btn-outline-danger"
-                            @click="deleteTodo"
+                            @click="requestDelete"
+                            :disabled="store.state.loading"
                         >
                             <i class="bi bi-trash"></i>
                         </button>
@@ -190,12 +210,14 @@ const TodoItem = {
     data() {
         return {
             editing: false,
+            deleting: false,
             editData: {
                 title: '',
                 description: '',
                 priority: 'medium',
                 completed: false
-            }
+            },
+            store: window.store
         };
     },
     
@@ -241,23 +263,29 @@ const TodoItem = {
             this.editing = true;
         },
         
-        saveEdit() {
+        async saveEdit() {
             if (!this.editData.title.trim()) {
-                alert('O título é obrigatório!');
+                this.showToast('error', 'O título é obrigatório!');
                 return;
             }
             
-            const updatedTodo = {
-                ...this.todo,
-                title: this.editData.title.trim(),
-                description: this.editData.description.trim(),
-                priority: this.editData.priority,
-                completed: this.editData.completed,
-                updatedAt: new Date().toISOString()
-            };
-            
-            this.$emit('update', updatedTodo);
-            this.editing = false;
+            try {
+                const updatedTodo = {
+                    ...this.todo,
+                    title: this.editData.title.trim(),
+                    description: this.editData.description.trim(),
+                    priority: this.editData.priority,
+                    completed: this.editData.completed,
+                    updatedAt: new Date().toISOString()
+                };
+                
+                await this.store.dispatch('updateTodo', updatedTodo);
+                this.editing = false;
+                this.showToast('success', 'Tarefa atualizada com sucesso!');
+                
+            } catch (error) {
+                this.showToast('error', 'Erro ao atualizar tarefa');
+            }
         },
         
         cancelEdit() {
@@ -265,13 +293,20 @@ const TodoItem = {
         },
         
         toggleTodo() {
-            this.$emit('toggle', this.todo.id);
+            this.store.dispatch('toggleTodo', this.todo.id);
         },
         
-        deleteTodo() {
-            if (confirm('Tem certeza que deseja excluir esta tarefa?')) {
-                this.$emit('delete', this.todo.id);
-            }
+        requestDelete() {
+            // Emitir evento para o TodoList mostrar o modal de confirmação
+            this.$emit('delete-request', {
+                id: this.todo.id,
+                title: this.todo.title
+            });
+        },
+        
+        showToast(type, message) {
+            // Emitir evento para mostrar toast
+            this.$emit('show-toast', { type, message });
         }
     }
 };

@@ -61,6 +61,8 @@ app.component('TodoList', TodoList);
 app.component('TodoItem', TodoItem);
 app.component('AddTodo', AddTodo);
 app.component('AboutPage', AboutPage);
+// No app.js, adicione após os outros componentes:
+app.component('ConfirmationModal', ConfirmationModal);
 
 // Mount the app
 app.mount('#app');

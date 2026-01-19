@@ -1,9 +1,38 @@
-// TodoList Component
+// TodoList Component with improved deletion management
 const TodoList = {
     template: `
         <div class="todo-list">
+            <!-- Toast Container -->
+            <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1055">
+                <div v-for="(toast, index) in toasts" :key="index" 
+                     class="toast align-items-center border-0"
+                     :class="'bg-' + toast.type"
+                     role="alert" aria-live="assertive" aria-atomic="true">
+                    <div class="d-flex">
+                        <div class="toast-body text-white">
+                            <i :class="toastIcon(toast.type)" class="me-2"></i>
+                            {{ toast.message }}
+                        </div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" 
+                                @click="removeToast(index)"></button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Confirmation Modal -->
+            <confirmation-modal
+                ref="deleteModal"
+                :title="deleteModal.title"
+                :message="deleteModal.message"
+                :details="deleteModal.details"
+                :warning="deleteModal.warning"
+                :type="deleteModal.type"
+                :loading="deleteModal.loading"
+                @confirm="confirmDelete"
+            ></confirmation-modal>
+            
             <!-- Loading State -->
-            <div v-if="store.state.loading" class="text-center py-4">
+            <div v-if="store.state.loading && !isDeleting" class="text-center py-4">
                 <div class="spinner-border text-primary" role="status">
                     <span class="visually-hidden">Carregando...</span>
                 </div>
@@ -69,6 +98,20 @@ const TodoList = {
                     </select>
                 </div>
                 
+                <!-- Deletion Progress -->
+                <div v-if="isDeleting" class="alert alert-info alert-dismissible fade show">
+                    <div class="d-flex align-items-center">
+                        <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                        <div class="flex-grow-1">
+                            Excluindo tarefa...
+                            <div class="progress mt-1" style="height: 5px;">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                     style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
                 <!-- Todos -->
                 <div class="list-group">
                     <todo-item 
@@ -76,8 +119,9 @@ const TodoList = {
                         :key="todo.id" 
                         :todo="todo"
                         @toggle="toggleTodo"
-                        @delete="deleteTodo"
+                        @delete-request="showDeleteConfirmation"
                         @update="updateTodo"
+                        @show-toast="showToast"
                     />
                 </div>
                 
@@ -89,8 +133,9 @@ const TodoList = {
                     </span>
                     <button 
                         v-if="filter === 'completed' && store.getters.completedTodos.length > 0"
-                        @click="clearCompleted"
+                        @click="showBulkDeleteConfirmation"
                         class="btn btn-sm btn-outline-danger"
+                        :disabled="store.state.loading"
                     >
                         <i class="bi bi-trash me-1"></i>
                         Limpar concluídas
@@ -104,7 +149,18 @@ const TodoList = {
         return {
             filter: 'all',
             priorityFilter: 'all',
-            store: window.store
+            store: window.store,
+            toasts: [],
+            deleteModal: {
+                title: 'Confirmar Exclusão',
+                message: '',
+                details: '',
+                warning: '',
+                type: 'danger',
+                loading: false,
+                todoId: null
+            },
+            isDeleting: false
         };
     },
     
@@ -147,22 +203,129 @@ const TodoList = {
             this.store.dispatch('toggleTodo', id);
         },
         
-        deleteTodo(id) {
-            if (confirm('Tem certeza que deseja excluir esta tarefa?')) {
-                this.store.dispatch('deleteTodo', id);
-            }
-        },
-        
         updateTodo(updatedTodo) {
             this.store.dispatch('updateTodo', updatedTodo);
         },
         
-        clearCompleted() {
-            if (confirm('Excluir todas as tarefas concluídas?')) {
-                this.store.getters.completedTodos.forEach(todo => {
-                    this.store.dispatch('deleteTodo', todo.id);
-                });
+        showDeleteConfirmation({ id, title }) {
+            this.deleteModal = {
+                title: 'Confirmar Exclusão',
+                message: `Deseja realmente excluir a tarefa "${title}"?`,
+                details: 'Esta ação não pode ser desfeita.',
+                warning: 'A exclusão será permanente.',
+                type: 'danger',
+                loading: false,
+                todoId: id
+            };
+            
+            // Show modal
+            const modalElement = document.getElementById('confirmationModal');
+            const modal = new bootstrap.Modal(modalElement);
+            modal.show();
+        },
+        
+        async confirmDelete() {
+            if (!this.deleteModal.todoId) return;
+            
+            this.deleteModal.loading = true;
+            this.isDeleting = true;
+            
+            try {
+                await this.store.dispatch('deleteTodo', this.deleteModal.todoId);
+                
+                // Show success toast
+                this.showToast('success', 'Tarefa excluída com sucesso!');
+                
+                // Reset modal
+                this.deleteModal = {
+                    title: '',
+                    message: '',
+                    details: '',
+                    warning: '',
+                    type: 'danger',
+                    loading: false,
+                    todoId: null
+                };
+                
+            } catch (error) {
+                this.showToast('error', 'Erro ao excluir tarefa');
+            } finally {
+                this.deleteModal.loading = false;
+                this.isDeleting = false;
             }
+        },
+        
+        showBulkDeleteConfirmation() {
+            const count = this.store.getters.completedTodos.length;
+            
+            this.deleteModal = {
+                title: 'Excluir Tarefas Concluídas',
+                message: `Deseja excluir todas as ${count} tarefas concluídas?`,
+                details: 'Esta ação removerá permanentemente todas as tarefas marcadas como concluídas.',
+                warning: 'Esta ação não pode ser desfeita!',
+                type: 'danger',
+                loading: false,
+                todoId: 'bulk'
+            };
+            
+            const modalElement = document.getElementById('confirmationModal');
+            const modal = new bootstrap.Modal(modalElement);
+            modal.show();
+        },
+        
+        async clearCompleted() {
+            const completedTodos = this.store.getters.completedTodos;
+            this.isDeleting = true;
+            
+            try {
+                // Delete all completed todos
+                for (const todo of completedTodos) {
+                    await this.store.dispatch('deleteTodo', todo.id);
+                }
+                
+                this.showToast('success', `${completedTodos.length} tarefas excluídas com sucesso!`);
+                
+            } catch (error) {
+                this.showToast('error', 'Erro ao excluir tarefas');
+            } finally {
+                this.isDeleting = false;
+            }
+        },
+        
+        showToast({ type, message }) {
+            const toast = {
+                type,
+                message,
+                id: Date.now()
+            };
+            
+            this.toasts.push(toast);
+            
+            // Auto-remove toast after 5 seconds
+            setTimeout(() => {
+                this.removeToastById(toast.id);
+            }, 5000);
+        },
+        
+        removeToast(index) {
+            this.toasts.splice(index, 1);
+        },
+        
+        removeToastById(id) {
+            const index = this.toasts.findIndex(t => t.id === id);
+            if (index !== -1) {
+                this.toasts.splice(index, 1);
+            }
+        },
+        
+        toastIcon(type) {
+            const icons = {
+                success: 'bi bi-check-circle',
+                error: 'bi bi-x-circle',
+                warning: 'bi bi-exclamation-triangle',
+                info: 'bi bi-info-circle'
+            };
+            return icons[type] || 'bi bi-info-circle';
         }
     }
 };
