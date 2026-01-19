@@ -6,10 +6,10 @@ const TodoList = {
             <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1055">
                 <div v-for="(toast, index) in toasts" :key="index" 
                      class="toast align-items-center border-0"
-                     :class="'bg-' + toast.type"
+                     :class="'text-bg-' + toast.type"
                      role="alert" aria-live="assertive" aria-atomic="true">
                     <div class="d-flex">
-                        <div class="toast-body text-white">
+                        <div class="toast-body">
                             <i :class="toastIcon(toast.type)" class="me-2"></i>
                             {{ toast.message }}
                         </div>
@@ -20,16 +20,52 @@ const TodoList = {
             </div>
             
             <!-- Confirmation Modal -->
-            <confirmation-modal
-                ref="deleteModal"
-                :title="deleteModal.title"
-                :message="deleteModal.message"
-                :details="deleteModal.details"
-                :warning="deleteModal.warning"
-                :type="deleteModal.type"
-                :loading="deleteModal.loading"
-                @confirm="confirmDelete"
-            ></confirmation-modal>
+            <div class="modal fade" id="confirmationModal" tabindex="-1" aria-labelledby="confirmationModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="confirmationModalLabel">
+                                <i :class="deleteModal.icon" class="me-2"></i>
+                                {{ deleteModal.title }}
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="me-3">
+                                    <i :class="deleteModal.icon + ' display-6 text-' + deleteModal.color"></i>
+                                </div>
+                                <div>
+                                    <h6 class="mb-1">{{ deleteModal.message }}</h6>
+                                    <p class="text-muted small mb-0" v-if="deleteModal.details">{{ deleteModal.details }}</p>
+                                </div>
+                            </div>
+                            <div class="alert alert-warning small" v-if="deleteModal.warning">
+                                <i class="bi bi-exclamation-triangle me-1"></i>
+                                {{ deleteModal.warning }}
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="bi bi-x-lg me-1"></i>
+                                Cancelar
+                            </button>
+                            <button 
+                                type="button" 
+                                class="btn" 
+                                :class="'btn-' + deleteModal.color"
+                                @click="confirmDelete"
+                                data-bs-dismiss="modal"
+                                :disabled="deleteModal.loading"
+                            >
+                                <i :class="deleteModal.confirmIcon" class="me-1"></i>
+                                Confirmar
+                                <span v-if="deleteModal.loading" class="spinner-border spinner-border-sm ms-2"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             
             <!-- Loading State -->
             <div v-if="store.state.loading && !isDeleting" class="text-center py-4">
@@ -121,7 +157,6 @@ const TodoList = {
                         @toggle="toggleTodo"
                         @delete-request="showDeleteConfirmation"
                         @update="updateTodo"
-                        @show-toast="showToast"
                     />
                 </div>
                 
@@ -156,9 +191,12 @@ const TodoList = {
                 message: '',
                 details: '',
                 warning: '',
-                type: 'danger',
+                icon: 'bi bi-trash',
+                color: 'danger',
+                confirmIcon: 'bi bi-trash',
                 loading: false,
-                todoId: null
+                todoId: null,
+                isBulk: false
             },
             isDeleting: false
         };
@@ -205,6 +243,7 @@ const TodoList = {
         
         updateTodo(updatedTodo) {
             this.store.dispatch('updateTodo', updatedTodo);
+            this.showToast('success', 'Tarefa atualizada com sucesso!');
         },
         
         showDeleteConfirmation({ id, title }) {
@@ -213,9 +252,12 @@ const TodoList = {
                 message: `Deseja realmente excluir a tarefa "${title}"?`,
                 details: 'Esta ação não pode ser desfeita.',
                 warning: 'A exclusão será permanente.',
-                type: 'danger',
+                icon: 'bi bi-trash',
+                color: 'danger',
+                confirmIcon: 'bi bi-trash',
                 loading: false,
-                todoId: id
+                todoId: id,
+                isBulk: false
             };
             
             // Show modal
@@ -225,6 +267,11 @@ const TodoList = {
         },
         
         async confirmDelete() {
+            if (this.deleteModal.isBulk) {
+                await this.clearCompleted();
+                return;
+            }
+            
             if (!this.deleteModal.todoId) return;
             
             this.deleteModal.loading = true;
@@ -242,9 +289,12 @@ const TodoList = {
                     message: '',
                     details: '',
                     warning: '',
-                    type: 'danger',
+                    icon: 'bi bi-trash',
+                    color: 'danger',
+                    confirmIcon: 'bi bi-trash',
                     loading: false,
-                    todoId: null
+                    todoId: null,
+                    isBulk: false
                 };
                 
             } catch (error) {
@@ -263,9 +313,12 @@ const TodoList = {
                 message: `Deseja excluir todas as ${count} tarefas concluídas?`,
                 details: 'Esta ação removerá permanentemente todas as tarefas marcadas como concluídas.',
                 warning: 'Esta ação não pode ser desfeita!',
-                type: 'danger',
+                icon: 'bi bi-exclamation-triangle',
+                color: 'danger',
+                confirmIcon: 'bi bi-trash',
                 loading: false,
-                todoId: 'bulk'
+                todoId: null,
+                isBulk: true
             };
             
             const modalElement = document.getElementById('confirmationModal');
@@ -276,6 +329,7 @@ const TodoList = {
         async clearCompleted() {
             const completedTodos = this.store.getters.completedTodos;
             this.isDeleting = true;
+            this.deleteModal.loading = true;
             
             try {
                 // Delete all completed todos
@@ -285,14 +339,29 @@ const TodoList = {
                 
                 this.showToast('success', `${completedTodos.length} tarefas excluídas com sucesso!`);
                 
+                // Reset modal
+                this.deleteModal = {
+                    title: '',
+                    message: '',
+                    details: '',
+                    warning: '',
+                    icon: 'bi bi-trash',
+                    color: 'danger',
+                    confirmIcon: 'bi bi-trash',
+                    loading: false,
+                    todoId: null,
+                    isBulk: false
+                };
+                
             } catch (error) {
                 this.showToast('error', 'Erro ao excluir tarefas');
             } finally {
                 this.isDeleting = false;
+                this.deleteModal.loading = false;
             }
         },
         
-        showToast({ type, message }) {
+        showToast(type, message) {
             const toast = {
                 type,
                 message,

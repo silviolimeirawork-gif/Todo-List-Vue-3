@@ -1,31 +1,47 @@
-// Main Application with Composition API
-const { createApp, computed, ref, onMounted } = Vue;
+// Main Application
+const { createApp } = Vue;
 
 // Create the app
 const app = createApp({
-    setup() {
-        const darkTheme = ref(false);
-        const currentYear = new Date().getFullYear();
-        
-        // Computed properties
-        const incompleteTodos = computed(() => {
+    data() {
+        return {
+            darkTheme: localStorage.getItem('darkTheme') === 'true',
+            currentYear: new Date().getFullYear()
+        };
+    },
+    
+    computed: {
+        incompleteTodos() {
             return store.getters.incompleteTodos;
-        });
+        },
         
-        const themeIcon = computed(() => {
-            return darkTheme.value ? 'bi-sun' : 'bi-moon';
-        });
+        themeIcon() {
+            return this.darkTheme ? 'bi-sun' : 'bi-moon';
+        }
+    },
+    
+    methods: {
+        toggleTheme() {
+            this.darkTheme = !this.darkTheme;
+            localStorage.setItem('darkTheme', this.darkTheme);
+            this.applyTheme();
+        },
         
-        // Methods
-        const toggleTheme = () => {
-            darkTheme.value = !darkTheme.value;
-            if (darkTheme.value) {
+        applyTheme() {
+            if (this.darkTheme) {
                 document.body.classList.add('dark-mode');
                 const footer = document.querySelector('footer');
                 if (footer) {
                     footer.classList.remove('bg-light');
                     footer.classList.add('bg-dark');
                 }
+                
+                // Update all badges with bg-light
+                document.querySelectorAll('.badge.bg-light').forEach(badge => {
+                    badge.classList.remove('bg-light');
+                    badge.classList.add('bg-secondary');
+                });
+                
             } else {
                 document.body.classList.remove('dark-mode');
                 const footer = document.querySelector('footer');
@@ -33,22 +49,27 @@ const app = createApp({
                     footer.classList.remove('bg-dark');
                     footer.classList.add('bg-light');
                 }
+                
+                // Restore badges with bg-light
+                document.querySelectorAll('.badge.bg-secondary').forEach(badge => {
+                    if (badge.textContent.includes('Alta') || 
+                        badge.textContent.includes('Média') || 
+                        badge.textContent.includes('Baixa')) {
+                        return; // Don't change priority badges
+                    }
+                    badge.classList.remove('bg-secondary');
+                    badge.classList.add('bg-light');
+                });
             }
-        };
+        }
+    },
+    
+    mounted() {
+        // Apply saved theme
+        this.applyTheme();
         
-        // Lifecycle
-        onMounted(() => {
-            // Carregar todos do LocalStorage
-            store.dispatch('fetchTodos');
-        });
-        
-        return {
-            darkTheme,
-            currentYear,
-            incompleteTodos,
-            themeIcon,
-            toggleTheme
-        };
+        // Carregar todos do LocalStorage
+        store.dispatch('fetchTodos');
     }
 });
 
@@ -61,7 +82,6 @@ app.component('TodoList', TodoList);
 app.component('TodoItem', TodoItem);
 app.component('AddTodo', AddTodo);
 app.component('AboutPage', AboutPage);
-// No app.js, adicione após os outros componentes:
 app.component('ConfirmationModal', ConfirmationModal);
 
 // Mount the app

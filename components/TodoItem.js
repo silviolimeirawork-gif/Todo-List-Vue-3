@@ -17,7 +17,7 @@ const TodoItem = {
                     :checked="todo.completed"
                     @change="toggleTodo"
                     :id="'todo-' + todo.id"
-                    :disabled="deleting"
+                    :disabled="deleting || store.state.loading"
                 >
                 <label 
                     class="form-check-label" 
@@ -263,29 +263,23 @@ const TodoItem = {
             this.editing = true;
         },
         
-        async saveEdit() {
+        saveEdit() {
             if (!this.editData.title.trim()) {
-                this.showToast('error', 'O título é obrigatório!');
+                alert('O título é obrigatório!');
                 return;
             }
             
-            try {
-                const updatedTodo = {
-                    ...this.todo,
-                    title: this.editData.title.trim(),
-                    description: this.editData.description.trim(),
-                    priority: this.editData.priority,
-                    completed: this.editData.completed,
-                    updatedAt: new Date().toISOString()
-                };
-                
-                await this.store.dispatch('updateTodo', updatedTodo);
-                this.editing = false;
-                this.showToast('success', 'Tarefa atualizada com sucesso!');
-                
-            } catch (error) {
-                this.showToast('error', 'Erro ao atualizar tarefa');
-            }
+            const updatedTodo = {
+                ...this.todo,
+                title: this.editData.title.trim(),
+                description: this.editData.description.trim(),
+                priority: this.editData.priority,
+                completed: this.editData.completed,
+                updatedAt: new Date().toISOString()
+            };
+            
+            this.$emit('update', updatedTodo);
+            this.editing = false;
         },
         
         cancelEdit() {
@@ -293,7 +287,7 @@ const TodoItem = {
         },
         
         toggleTodo() {
-            this.store.dispatch('toggleTodo', this.todo.id);
+            this.$emit('toggle', this.todo.id);
         },
         
         requestDelete() {
@@ -302,11 +296,6 @@ const TodoItem = {
                 id: this.todo.id,
                 title: this.todo.title
             });
-        },
-        
-        showToast(type, message) {
-            // Emitir evento para mostrar toast
-            this.$emit('show-toast', { type, message });
         }
     }
 };

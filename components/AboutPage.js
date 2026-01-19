@@ -78,6 +78,14 @@ const AboutPage = {
                                         <i class="bi bi-check2 text-success me-2"></i>
                                         Integração com API mock
                                     </li>
+                                    <li class="list-group-item d-flex align-items-center">
+                                        <i class="bi bi-check2 text-success me-2"></i>
+                                        Tema claro/escuro
+                                    </li>
+                                    <li class="list-group-item d-flex align-items-center">
+                                        <i class="bi bi-check2 text-success me-2"></i>
+                                        Sistema de confirmação para exclusão
+                                    </li>
                                 </ul>
                                 
                                 <div class="mt-4">
@@ -85,7 +93,8 @@ const AboutPage = {
                                     <ol class="ps-3">
                                         <li class="mb-2">Use o formulário para adicionar novas tarefas</li>
                                         <li class="mb-2">Clique na checkbox para marcar como concluída</li>
-                                        <li class="mb-2">Use os botões de editar e excluir para gerenciar tarefas</li>
+                                        <li class="mb-2">Clique no botão de lápis para editar uma tarefa</li>
+                                        <li class="mb-2">Clique no botão de lixeira para excluir (com confirmação)</li>
                                         <li class="mb-2">Filtre por status usando as abas</li>
                                         <li>Selecione a prioridade desejada para cada tarefa</li>
                                     </ol>

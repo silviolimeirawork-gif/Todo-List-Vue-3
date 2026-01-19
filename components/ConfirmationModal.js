@@ -1,4 +1,4 @@
-// ConfirmationModal Component
+// ConfirmationModal Component (compatibility version)
 const ConfirmationModal = {
     template: `
         <div class="modal fade" id="confirmationModal" tabindex="-1" aria-labelledby="confirmationModalLabel" aria-hidden="true">
@@ -76,7 +76,7 @@ const ConfirmationModal = {
         },
         type: {
             type: String,
-            default: 'warning', // 'warning', 'danger', 'info', 'success'
+            default: 'warning',
             validator: value => ['warning', 'danger', 'info', 'success'].includes(value)
         },
         loading: {

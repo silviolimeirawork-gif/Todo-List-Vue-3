@@ -63,4 +63,3 @@ const mockApi = {
 
 // Export for global use
 window.mockApi = mockApi;
-

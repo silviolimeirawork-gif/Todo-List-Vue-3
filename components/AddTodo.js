@@ -22,6 +22,7 @@ const AddTodo = {
                             placeholder="O que precisa ser feito?"
                             required
                             maxlength="100"
+                            :disabled="store.state.loading"
                         >
                         <div class="form-text">
                             {{ newTodo.title.length }}/100 caracteres
@@ -40,6 +41,7 @@ const AddTodo = {
                             rows="2"
                             placeholder="Detalhes da tarefa..."
                             maxlength="500"
+                            :disabled="store.state.loading"
                         ></textarea>
                         <div class="form-text">
                             {{ newTodo.description.length }}/500 caracteres
@@ -57,6 +59,7 @@ const AddTodo = {
                                 id="priorityLow" 
                                 value="low"
                                 v-model="newTodo.priority"
+                                :disabled="store.state.loading"
                             >
                             <label class="btn btn-outline-success" for="priorityLow">
                                 <i class="bi bi-arrow-down me-1"></i>Baixa
@@ -70,6 +73,7 @@ const AddTodo = {
                                 value="medium"
                                 v-model="newTodo.priority"
                                 checked
+                                :disabled="store.state.loading"
                             >
                             <label class="btn btn-outline-warning" for="priorityMedium">
                                 <i class="bi bi-dash me-1"></i>Média
@@ -82,6 +86,7 @@ const AddTodo = {
                                 id="priorityHigh" 
                                 value="high"
                                 v-model="newTodo.priority"
+                                :disabled="store.state.loading"
                             >
                             <label class="btn btn-outline-danger" for="priorityHigh">
                                 <i class="bi bi-arrow-up me-1"></i>Alta
@@ -105,6 +110,7 @@ const AddTodo = {
                             type="button" 
                             class="btn btn-outline-secondary"
                             @click="resetForm"
+                            :disabled="store.state.loading"
                         >
                             Limpar
                         </button>
