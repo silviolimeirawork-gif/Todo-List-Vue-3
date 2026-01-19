@@ -77,7 +77,7 @@ const TodoList = {
                         :todo="todo"
                         @toggle="toggleTodo"
                         @delete="deleteTodo"
-                        @edit="editTodo"
+                        @update="updateTodo"
                     />
                 </div>
                 
@@ -153,17 +153,8 @@ const TodoList = {
             }
         },
         
-        editTodo(todo) {
-            const title = prompt('Editar título:', todo.title);
-            if (title && title.trim() !== '') {
-                const description = prompt('Editar descrição:', todo.description);
-                const updatedTodo = {
-                    ...todo,
-                    title: title.trim(),
-                    description: description ? description.trim() : ''
-                };
-                this.store.dispatch('updateTodo', updatedTodo);
-            }
+        updateTodo(updatedTodo) {
+            this.store.dispatch('updateTodo', updatedTodo);
         },
         
         clearCompleted() {
